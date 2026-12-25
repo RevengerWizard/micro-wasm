@@ -362,6 +362,7 @@ export class GLFW {
     }
     canvas.width = width
     canvas.height = height
+    this._sizeCanvasForViewport(canvas, width, height)
     // WebGL's viewport does not follow canvas backing-store changes.
     // Establish the initial viewport before the first frame is rendered.
     canvas.title = title
@@ -466,6 +467,7 @@ export class GLFW {
     if (!win) return
     win.canvas.width = w; win.canvas.height = h
     win.width = w; win.height = h
+    this._sizeCanvasForViewport(win.canvas, w, h)
     this._callFn(win.cb.windowSize, winId, w, h)
     const dpr = window.devicePixelRatio || 1
     this._callFn(win.cb.framebufferSize, winId,
@@ -524,18 +526,32 @@ export class GLFW {
     const win = this._windows.get(winId)
     if (!win) return
     if (monId) {
+      win.canvas.style.maxWidth = ''
+      win.canvas.style.maxHeight = ''
       win.canvas.style.width = '100vw'
       win.canvas.style.height = '100vh'
       win.canvas.style.position = 'fixed'
       win.canvas.style.left = '0'
       win.canvas.style.top = '0'
     } else {
-      win.canvas.style.width = ''
-      win.canvas.style.height = ''
+      this._sizeCanvasForViewport(win.canvas, win.width, win.height)
       win.canvas.style.position = ''
       this.glfwSetWindowPos(winId, x, y)
       this.glfwSetWindowSize(winId, w, h)
     }
+  }
+
+  _sizeCanvasForViewport(canvas, width, height) {
+    if (!width || !height) return
+    const fitScale = Math.min(
+      window.innerWidth / width,
+      window.innerHeight / height,
+    )
+    const scale = fitScale >= 1 ? Math.floor(fitScale) : fitScale
+    canvas.style.width = `${width * scale}px`
+    canvas.style.height = `${height * scale}px`
+    canvas.style.maxWidth = '100vw'
+    canvas.style.maxHeight = '100vh'
   }
 
   glfwGetWindowAttrib(winId, attrib) {
@@ -841,8 +857,10 @@ export class GLFW {
         this._callFn(win.cb.char, win.id, cp)
         this._callFn(win.cb.charMods, win.id, cp, mods)
       }
-      // Only suppress default for keys the app likely handles
-      if (!['F5', 'F12', 'Tab'].includes(e.key)) e.preventDefault()
+      // The focused canvas owns keyboard input. This also keeps Tab from
+      // moving focus out of the game; browser shortcuts remain untouched
+      // because they are dispatched to the document, not this canvas.
+      e.preventDefault()
     })
 
     this._on(win, canvas, 'keyup', e => {
@@ -909,20 +927,12 @@ export class GLFW {
       this._callFn(win.cb.windowFocus, win.id, 0)
     })
 
-    const ro = new ResizeObserver(entries => {
-      for (const entry of entries) {
-        const w = Math.round(entry.contentRect.width)
-        const h = Math.round(entry.contentRect.height)
-        if (w === win.width && h === win.height) continue
-        win.width = w; win.height = h
-        win.canvas.width = w; win.canvas.height = h
-        this._callFn(win.cb.windowSize, win.id, w, h)
-        const dpr = window.devicePixelRatio || 1
-        this._callFn(win.cb.framebufferSize, win.id, Math.round(w * dpr), Math.round(h * dpr))
-      }
-    })
-    ro.observe(canvas)
-    win.cleanups.push(() => ro.disconnect())
+    const onViewportResize = () => {
+      if (document.fullscreenElement === canvas) return
+      this._sizeCanvasForViewport(canvas, win.width, win.height)
+    }
+    window.addEventListener('resize', onViewportResize)
+    win.cleanups.push(() => window.removeEventListener('resize', onViewportResize))
 
     const onUnload = () => {
       win.shouldClose = true

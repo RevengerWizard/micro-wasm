@@ -68,7 +68,7 @@ window.addEventListener("load", async () => {
     canvas.id = "micro-canvas";
     Object.assign(canvas.style, {
         position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)",
-        width: "min(100vw, 100vh)", height: "min(100vw, 100vh)",
+        maxWidth: "100vw", maxHeight: "100vh",
         imageRendering: "pixelated"
     });
     document.body.replaceChildren(canvas);
