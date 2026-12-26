@@ -14,6 +14,15 @@ make
 
 This creates `micro.wasm`. Use `make clean` to remove generated files.
 
+To create the an HTML browser ready package in `public/`, install the JS build dependency once and run:
+
+```sh
+pnpm install
+pnpm build
+```
+
+The build bundles and minifies the browser modules into `public/index.js`, then copies `index.html`, `micro.wasm`, and `pak0` beside it. Upload the contents of `public/` as the HTML project ZIP to your platform of choice.
+
 ## Running
 
 Serve the project over HTTP; opening `index.html` directly will not work because the browser must fetch the WASM module and filesystem assets.
@@ -30,12 +39,12 @@ Open <http://localhost:8000/>. The browser loads `fs/index.json` and the files l
 - `wasi.js` implements `wasi_snapshot_preview1`
 - `glfw.js` implements the GLFW window, input, callbacks, resize, and state
 - `gl.js` contains only the WebGL handlers used by micro
-- `fs.js` provides a read-only filesystem loaded from `fs` folder
+- `dir.js` provides an optional read-only filesystem loaded from `fs` folder
 - `micro_wasm.c` is a statically linked browser glue
 - `index.js` creates the canvas, imports the host implementations, loads WASM and drives frames
 - `pak.js` provides a ZIP filesystem loaded from `pak0` file
 
-The separate `pak.js`/`pak0` ZIP filesystem is retained for future use; the current build uses the directory filesystem.
+The browser entry point currently loads the ZIP filesystem from `pak0` using `pak.js`.
 
 ## Resources
 

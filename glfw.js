@@ -638,7 +638,8 @@ export class GLFW {
         if (value === 0x00034002) {  // HIDDEN
           win.canvas.style.cursor = 'none'
         } else if (value === 0x00034003) {  // DISABLED
-          win.canvas.requestPointerLock?.()
+          // GLFW may request this while the game loop is running, outside a
+          // browser user gesture. Defer it until the next canvas mousedown.
           win.canvas.style.cursor = 'none'
         } else {
           win.canvas.style.cursor = ''
@@ -874,6 +875,12 @@ export class GLFW {
       const btn = BTN_MAP[e.button] ?? e.button
       win.buttons.set(btn, 1)
       this._callFn(win.cb.mouseButton, win.id, btn, 1, getMods(e))
+      if (win.inputMode.cursor === 0x00034003 && document.pointerLockElement !== canvas) {
+        try {
+          const request = canvas.requestPointerLock?.()
+          request?.catch(() => {})
+        } catch {}
+      }
       e.preventDefault()
     })
 
@@ -885,8 +892,15 @@ export class GLFW {
 
     this._on(win, canvas, 'mousemove', e => {
       const r = canvas.getBoundingClientRect()
-      win.cx = e.clientX - r.left
-      win.cy = e.clientY - r.top
+      const scaleX = r.width ? win.width / r.width : 1
+      const scaleY = r.height ? win.height / r.height : 1
+      if (document.pointerLockElement === canvas) {
+        win.cx += e.movementX * scaleX
+        win.cy += e.movementY * scaleY
+      } else {
+        win.cx = (e.clientX - r.left) * scaleX
+        win.cy = (e.clientY - r.top) * scaleY
+      }
       this._callFn(win.cb.cursorPos, win.id, win.cx, win.cy)
     })
 

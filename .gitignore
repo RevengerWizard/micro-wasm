@@ -1,1 +1,5 @@
 *.wasm.o
+node_modules/
+.pnpm-store/
+public/
+pnpm-lock.yaml
